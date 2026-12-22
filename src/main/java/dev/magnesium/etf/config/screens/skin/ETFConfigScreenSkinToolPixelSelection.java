@@ -92,9 +92,7 @@ public class ETFConfigScreenSkinToolPixelSelection extends ETFScreenOldCompat {
 
 
 
-                Button
-
-                ((int) ((ETFConfigScreenSkinToolPixelSelection.this.width * 0.35) + (x * pixelSize)), (int) ((ETFConfigScreenSkinToolPixelSelection.this.height * 0.2) + (y * pixelSize)), pixelSize, pixelSize,
+                InvisibleButton((int) ((ETFConfigScreenSkinToolPixelSelection.this.width * 0.35) + (x * pixelSize)), (int) ((ETFConfigScreenSkinToolPixelSelection.this.height * 0.2) + (y * pixelSize)), pixelSize, pixelSize,
                 Component.nullToEmpty(""),
                 (button) -> {
                     int colorAtPixel = ETFUtils2.getPixel(etfParent.currentEditorSkin, x, y);
@@ -110,23 +108,19 @@ public class ETFConfigScreenSkinToolPixelSelection extends ETFScreenOldCompat {
                     if (ETFUtils2.registerNativeImageToIdentifier(etfParent.currentEditorSkin, randomID2)) {
                         currentSkinToRender = randomID2;
                     }
-                }, Supplier::get) {
+                });
+    }
 
+    // A named class: javac can't build an anonymous one from this constructor with Forge's parameter names
+    private static class InvisibleButton extends Button {
+        InvisibleButton(int x, int y, int width, int height, Component text, OnPress press) {
+            super(x, y, width, height, text, press, Supplier::get);
+        }
 
-
-
-
-
-
-
-            @Override
-            protected void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
-                //invisible lol
-//                        super.renderWidget(context, mouseX, mouseY, delta);
-            }
-
-
-        };
+        @Override
+        protected void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
+            //invisible lol
+        }
     }
 
     private void applyCurrentSelectedPixels() {

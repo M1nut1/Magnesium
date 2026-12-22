@@ -24,6 +24,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import dev.magnesium.etf.ETF;
+import dev.magnesium.etf.config.screens.ETFPackScreenButton;
 import dev.magnesium.etf.config.ETFConfig;
 import dev.magnesium.etf.config.screens.ETFConfigScreenMain;
 import dev.magnesium.etf.utils.ETFUtils2;
@@ -86,51 +87,7 @@ public abstract class MixinPackScreen extends Screen {
         int x = vals[0];
         int y = vals[1];
 
-        etf$button = this.addRenderableWidget(new ImageButton(
-                x, y, 24, 20,
-
-
-
-                       0, 0, 20, etf$UNFOCUSED,
-
-                (button) -> UScreen.setScreen(new ETFConfigScreenMain(this))
-
-
-
-                    ) {
-            {
-                setTooltip(Tooltip.create(ETF.getTextFromTranslation(
-                        "config.entity_features.button_tooltip")));
-            }
-
-            //override required because textured button widget just doesnt work
-            @Override
-
-
-
-
-
-
-
-            public void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
-
-
-
-
-                ResourceLocation identifier = this.isHoveredOrFocused() ? etf$FOCUSED : etf$UNFOCUSED;
-
-
-
-
-
-                    context.blit(
-
-
-
-                identifier, this.getX(), this.getY(), 0, 0, this.width, this.height, this.width, this.height);
-
-                }
-        });
+        etf$button = this.addRenderableWidget(new ETFPackScreenButton(x, y, etf$UNFOCUSED, etf$FOCUSED, (button) -> UScreen.setScreen(new ETFConfigScreenMain(this))));
 
 
     }
