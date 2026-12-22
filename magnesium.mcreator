@@ -1,0 +1,40 @@
+{
+  "mod_elements": [],
+  "variable_elements": [],
+  "sound_elements": [],
+  "tag_elements": {},
+  "tab_element_order": {},
+  "language_map": {
+    "en_us": {}
+  },
+  "metadata": {
+    "files": [
+      "src/main/resources/pack.mcmeta",
+      "src/main/resources/META-INF/mods.toml",
+      "src/main/java/net/mcreator/magnesium/MagnesiumMod.java"
+    ]
+  },
+  "foldersRoot": {
+    "name": "~",
+    "children": []
+  },
+  "workspaceSettings": {
+    "modid": "magnesium",
+    "modName": "Magnesium",
+    "version": "1.0.0",
+    "description": "Huge FPS boost, faster loading and view distances up to 1024 chunks. No gameplay difference, powered by Rust.",
+    "author": "Mosy",
+    "websiteURL": "https://modrinth.com/mod/magnesium-optimization",
+    "license": "AGPL-3.0-only",
+    "serverSideOnly": false,
+    "modIcon": "magnesium-bohr-model",
+    "requiredMods": [],
+    "dependencies": [],
+    "dependants": [],
+    "mcreatorDependencies": [],
+    "currentGenerator": "forge-1.20.1",
+    "credits": "credits yeah yeah",
+    "modElementsPackage": "net.mcreator.magnesium"
+  },
+  "mcreatorVersion": 202600348716
+}

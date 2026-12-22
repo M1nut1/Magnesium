@@ -1,0 +1,28 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="AGPL-3.0-only"
+
+[[mods]]
+modId="magnesium"
+version="1.0.0"
+displayName="Magnesium"
+displayURL="https://modrinth.com/mod/magnesium-optimization"
+credits="Iris, Oculus, glsl-transformer, Sodium, Embeddium, Sodium Extra, EMF, ETF and AMD FSR: see magnesium_licenses. Made with MCreator"
+authors="Mosy"
+description="Huge FPS boost, faster loading and view distances up to 1024 chunks. No gameplay difference, powered by Rust."
+
+# Start of user code block mod configuration
+# End of user code block mod configuration
+
+[[dependencies.magnesium]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1]"
+    ordering="AFTER"
+    side="BOTH"
+
+
+
+
+# Start of user code block dependencies configuration
+# End of user code block dependencies configuration

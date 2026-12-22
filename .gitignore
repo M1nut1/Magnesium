@@ -1,0 +1,10 @@
+/run/
+/build/
+/.gradle/
+/.eclipse/
+/.settings/
+/.mcreator/
+/bin/
+/.classpath
+/.project
+/*.jar

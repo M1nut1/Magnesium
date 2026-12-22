@@ -1,0 +1,5 @@
+// Not touched by MCreator, unlike build.gradle
+jar {
+    manifest.attributes(["MixinConfigs": "magnesium.mixins.json,magnesium.entities.mixins.json"])
+    from("LICENSE")
+}

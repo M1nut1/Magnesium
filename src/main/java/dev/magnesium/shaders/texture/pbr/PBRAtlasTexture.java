@@ -1,0 +1,222 @@
+package dev.magnesium.shaders.texture.pbr;
+
+import com.mojang.blaze3d.platform.TextureUtil;
+import dev.magnesium.shaders.Iris;
+import dev.magnesium.mixin.shaders.texture.SpriteContentsAnimatedTextureAccessor;
+import dev.magnesium.mixin.shaders.texture.SpriteContentsFrameInfoAccessor;
+import dev.magnesium.mixin.shaders.texture.SpriteContentsTickerAccessor;
+import dev.magnesium.shaders.texture.pbr.loader.AtlasPBRLoader.PBRTextureAtlasSprite;
+import dev.magnesium.shaders.texture.util.TextureManipulationUtil;
+import net.minecraft.CrashReport;
+import net.minecraft.CrashReportCategory;
+import net.minecraft.ReportedException;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.SpriteContents;
+import net.minecraft.client.renderer.texture.SpriteTicker;
+import dev.magnesium.shaders.gl.GlStates;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+public class PBRAtlasTexture extends AbstractTexture implements PBRDumpable {
+	protected final TextureAtlas atlasTexture;
+	protected final PBRType type;
+	protected final ResourceLocation id;
+	protected final Map<ResourceLocation, PBRTextureAtlasSprite> texturesByName = new HashMap<>();
+	protected final List<TextureAtlasSprite.Ticker> animatedTextures = new ArrayList<>();
+	protected int width;
+	protected int height;
+	protected int mipLevel;
+
+	public PBRAtlasTexture(TextureAtlas atlasTexture, PBRType type) {
+		this.atlasTexture = atlasTexture;
+		this.type = type;
+		id = new ResourceLocation(atlasTexture.location().getNamespace(), atlasTexture.location().getPath().replace(".png", "") + type.getSuffix() + ".png");
+	}
+
+	/** Il campo ha un tipo chiuso dentro SpriteContents, quindi si legge per nome. */
+	private static Object animationOf(SpriteTicker ticker) {
+		return GlStates.get(ticker.getClass(), ticker, "f_243921_", "animationInfo");
+	}
+
+	public static void syncAnimation(SpriteTicker source, SpriteTicker target) {
+		SpriteContentsTickerAccessor sourceAccessor = (SpriteContentsTickerAccessor) source;
+		List<?> sourceFrames = ((SpriteContentsAnimatedTextureAccessor) animationOf(source)).getFrames();
+
+		int ticks = 0;
+		for (int f = 0; f < sourceAccessor.getFrame(); f++) {
+			ticks += ((SpriteContentsFrameInfoAccessor) sourceFrames.get(f)).getTime();
+		}
+
+		SpriteContentsTickerAccessor targetAccessor = (SpriteContentsTickerAccessor) target;
+		List<?> targetFrames = ((SpriteContentsAnimatedTextureAccessor) animationOf(target)).getFrames();
+
+		int cycleTime = 0;
+		int frameCount = targetFrames.size();
+		for (Object frame : targetFrames) {
+			cycleTime += ((SpriteContentsFrameInfoAccessor) frame).getTime();
+		}
+		ticks %= cycleTime;
+
+		int targetFrame = 0;
+		while (true) {
+			int time = ((SpriteContentsFrameInfoAccessor) targetFrames.get(targetFrame)).getTime();
+			if (ticks >= time) {
+				targetFrame++;
+				ticks -= time;
+			} else {
+				break;
+			}
+		}
+
+		targetAccessor.setFrame(targetFrame);
+		targetAccessor.setSubFrame(ticks + sourceAccessor.getSubFrame());
+	}
+
+	protected static void dumpSpriteNames(Path dir, String fileName, Map<ResourceLocation, PBRTextureAtlasSprite> sprites) {
+		Path path = dir.resolve(fileName + ".txt");
+		try (BufferedWriter writer = Files.newBufferedWriter(path)) {
+			for (Map.Entry<ResourceLocation, PBRTextureAtlasSprite> entry : sprites.entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
+				PBRTextureAtlasSprite sprite = entry.getValue();
+				writer.write(String.format(Locale.ROOT, "%s\tx=%d\ty=%d\tw=%d\th=%d%n", entry.getKey(), sprite.getX(), sprite.getY(), sprite.contents().width(), sprite.contents().height()));
+			}
+		} catch (IOException e) {
+			Iris.logger.warn("Failed to write file {}", path, e);
+		}
+	}
+
+	public PBRType getType() {
+		return type;
+	}
+
+	public ResourceLocation getAtlasId() {
+		return id;
+	}
+
+	public void addSprite(PBRTextureAtlasSprite sprite) {
+		texturesByName.put(sprite.contents().name(), sprite);
+	}
+
+	
+	public PBRTextureAtlasSprite getSprite(ResourceLocation id) {
+		return texturesByName.get(id);
+	}
+
+	public void clear() {
+		animatedTextures.forEach(TextureAtlasSprite.Ticker::close);
+		texturesByName.clear();
+		animatedTextures.clear();
+	}
+
+	public void upload(int atlasWidth, int atlasHeight, int mipLevel) {
+		int glId = getId();
+		TextureUtil.prepareImage(glId, mipLevel, atlasWidth, atlasHeight);
+		TextureManipulationUtil.fillWithColor(glId, mipLevel, type.getDefaultValue());
+		width = atlasWidth;
+		height = atlasHeight;
+		this.mipLevel = mipLevel;
+
+		for (PBRTextureAtlasSprite sprite : texturesByName.values()) {
+			try {
+				uploadSprite(sprite);
+			} catch (Throwable throwable) {
+				CrashReport crashReport = CrashReport.forThrowable(throwable, "Stitching texture atlas");
+				CrashReportCategory crashReportCategory = crashReport.addCategory("Texture being stitched together");
+				crashReportCategory.setDetail("Atlas path", id);
+				crashReportCategory.setDetail("Sprite", sprite);
+				throw new ReportedException(crashReport);
+			}
+		}
+
+		PBRAtlasHolder pbrHolder = ((TextureAtlasExtension) atlasTexture).getOrCreatePBRHolder();
+
+		switch (type) {
+			case NORMAL:
+				pbrHolder.setNormalAtlas(this);
+				break;
+			case SPECULAR:
+				pbrHolder.setSpecularAtlas(this);
+				break;
+		}
+	}
+
+	public boolean tryUpload(int atlasWidth, int atlasHeight, int mipLevel) {
+		try {
+			upload(atlasWidth, atlasHeight, mipLevel);
+			return true;
+		} catch (Throwable t) {
+			return false;
+		}
+	}
+
+	protected void uploadSprite(PBRTextureAtlasSprite sprite) {
+		TextureAtlasSprite.Ticker spriteTicker = sprite.createTicker();
+		if (spriteTicker != null) {
+			animatedTextures.add(spriteTicker);
+
+			SpriteTicker sourceTicker = ((dev.magnesium.shaders.texture.SpriteContentsExtension) sprite.getBaseSprite().contents()).getCreatedTicker();
+			SpriteTicker targetTicker = ((dev.magnesium.shaders.texture.SpriteContentsExtension) sprite.contents()).getCreatedTicker();
+			if (sourceTicker != null && targetTicker != null) {
+				syncAnimation(sourceTicker, targetTicker);
+
+				SpriteContentsTickerAccessor tickerAccessor = (SpriteContentsTickerAccessor) targetTicker;
+				SpriteContentsAnimatedTextureAccessor infoAccessor = (SpriteContentsAnimatedTextureAccessor) animationOf(targetTicker);
+
+				infoAccessor.invokeUploadFrame(sprite.getX(), sprite.getY(), ((SpriteContentsFrameInfoAccessor) infoAccessor.getFrames().get(tickerAccessor.getFrame())).getIndex());
+				return;
+			}
+		}
+
+		sprite.uploadFirstFrame();
+	}
+
+	public void cycleAnimationFrames() {
+		bind();
+		for (TextureAtlasSprite.Ticker ticker : animatedTextures) {
+			ticker.tickAndUpload();
+		}
+	}
+
+	@Override
+	public void close() {
+		PBRAtlasHolder pbrHolder = ((TextureAtlasExtension) atlasTexture).getPBRHolder();
+		if (pbrHolder != null) {
+			switch (type) {
+				case NORMAL:
+					pbrHolder.setNormalAtlas(null);
+					break;
+				case SPECULAR:
+					pbrHolder.setSpecularAtlas(null);
+					break;
+			}
+		}
+		clear();
+	}
+
+	@Override
+	public void load(ResourceManager manager) {
+	}
+
+	@Override
+	public void dumpContents(ResourceLocation id, Path path) {
+		String fileName = id.toDebugFileName();
+		TextureUtil.writeAsPNG(path, fileName, getId(), mipLevel, width, height);
+		dumpSpriteNames(path, fileName, texturesByName);
+	}
+
+	@Override
+	public ResourceLocation getDefaultDumpLocation() {
+		return id;
+	}
+}
